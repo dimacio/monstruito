@@ -1,6 +1,6 @@
 // Guarda la página y las librerías para que abra sin internet.
 // Los modelos los guarda cada librería por su cuenta (Cache API e IndexedDB).
-const VERSION = 'monstruito-v2';
+const VERSION = 'monstruito-v3';
 const BASICO = [
   './', './index.html', './app.js',
   './lib/transformers.min.js', './lib/diffusers.min.js',
