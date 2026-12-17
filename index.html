@@ -82,7 +82,7 @@ textarea,input{font:17px Atkinson,system-ui,sans-serif;color:var(--ink);backgrou
       <p>La criatura no planea la frase. Mira todo lo escrito, propone fichas para la próxima palabra y pega una. Después vuelve a mirar todo y propone otra vez. Como el cadáver exquisito, pero viendo la hoja entera.</p>
       <p>Las fichas grandes son las que más le "suenan". Si marcás <b>Yo elijo</b>, la ficha la pegás vos.</p>
       <button id="despertar-esc">Despertar al escritor</button>
-      <p class="nota">La primera vez baja unos 500 MB. Después queda guardado en el navegador.</p>
+      <p class="nota" id="peso-esc">La primera vez baja su memoria. Después queda guardada en el navegador.</p>
       <div class="barra" id="barra-esc" hidden><i></i></div>
       <p class="nota" id="msg-esc" role="status"></p>
     </div>
@@ -105,8 +105,8 @@ textarea,input{font:17px Atkinson,system-ui,sans-serif;color:var(--ink);backgrou
 #pintor{padding:44px 0;background:var(--suave);border-bottom:4px solid var(--linea)}
 #lienzo-caja{position:relative;width:100%;max-width:512px;aspect-ratio:1;border:4px solid var(--linea);border-radius:18px;overflow:hidden;background:#888}
 #lienzo{width:100%;height:100%;display:block}
-#pasadas{display:flex;gap:8px;margin-top:10px}
-#pasadas i{width:28px;height:28px;border-radius:50%;border:3px solid var(--linea);background:var(--bg)}
+#pasadas{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#pasadas i{width:18px;height:18px;border-radius:50%;border:3px solid var(--linea);background:var(--bg)}
 #pasadas i.hecha{background:var(--mag)}
 .chip{min-height:40px;padding:0 14px;font-size:15px;background:var(--bg);color:var(--ink)}
 .chip[aria-pressed=true]{background:var(--sol);color:#1d1a2f}
@@ -115,24 +115,36 @@ textarea,input{font:17px Atkinson,system-ui,sans-serif;color:var(--ink);backgrou
   <div class="ancho dos">
     <div>
       <h2>Pintar desde el ruido</h2>
-      <p>El pintor arranca con una hoja de pura estática, como una tele sin señal. En cada pasada mira la mancha y saca lo que no se parece a lo pedido, como quien ve formas en las nubes y las repasa con lápiz. Cuatro pasadas y aparece la imagen.</p>
-      <button id="despertar-pin">Despertar al pintor</button>
-      <p class="nota">Es mucho más grande: unos 4 GB la primera vez. Necesita Chrome o Edge y una placa de video que soporte WebGPU.</p>
-      <div class="barra" id="barra-pin" hidden><i></i></div>
-      <p class="nota" id="msg-pin" role="status"></p>
-      <label for="pedido"><b>Qué pintar</b> <span class="nota">(el escritor lo traduce al idioma del pintor)</span></label>
-      <textarea id="pedido" rows="3">un faro en un acantilado al atardecer</textarea>
-      <div class="fila" id="estilos"></div>
+      <p>El pintor arranca con una hoja de pura estática, como una tele sin señal. En cada pasada mira la mancha y saca lo que no se parece a lo pedido, como quien ve formas en las nubes y las repasa con lápiz.</p>
+      <label for="pedido"><b>Qué pintar</b></label>
+      <textarea id="pedido" rows="2">un sol</textarea>
       <div class="fila">
         <button id="desde-texto" class="sec" disabled>Usar lo que escribió</button>
-        <button id="pintar" disabled>Pintar</button>
-        <a id="guardar" hidden download="monstruito.png">Guardar imagen</a>
       </div>
+
+      <h3 style="margin-top:22px">El pintorcito</h3>
+      <p>Pesa menos que una foto y anda en cualquier lado, celular incluido. Solo vio ocho tipos de garabatos, así que solo sabe pintar eso. Lo que ves en el cuadro son sus pasadas de verdad.</p>
+      <div class="fila" id="clases"></div>
+      <div class="fila"><button id="pintar-chico">Pintar con el pintorcito</button></div>
+      <p class="nota" id="msg-chico" role="status"></p>
+
+      <div id="grande">
+        <h3 style="margin-top:22px">El pintor grande</h3>
+        <p>Vio millones de imágenes y pinta casi cualquier cosa, en el estilo que elijas. Pesa unos 4 GB la primera vez y necesita una compu con Chrome o Edge.</p>
+        <div class="fila" id="estilos"></div>
+        <div class="fila">
+          <button id="despertar-pin" class="sec">Despertar al pintor grande</button>
+          <button id="pintar" disabled>Pintar con el grande</button>
+        </div>
+        <div class="barra" id="barra-pin" hidden><i></i></div>
+        <p class="nota" id="msg-pin" role="status"></p>
+      </div>
+      <a id="guardar" hidden download="monstruito.png">Guardar imagen</a>
     </div>
     <div>
       <div id="lienzo-caja"><canvas id="lienzo" width="512" height="512"></canvas></div>
       <div id="pasadas" aria-label="Pasadas del pintor"></div>
-      <p class="nota" id="nota-lienzo">Cuando termina, la página repite el revelado en cámara lenta para que se vea el camino del ruido a la imagen.</p>
+      <p class="nota" id="nota-lienzo">Cada círculo es una pasada.</p>
     </div>
   </div>
 </section>
@@ -178,7 +190,7 @@ textarea,input{font:17px Atkinson,system-ui,sans-serif;color:var(--ink);backgrou
         <p>Cada persona recibe una criatura distinta, con su carácter. Brote casi siempre pega la ficha más grande; Niebla se anima a las chiquitas y por eso dice cosas raras. Si la tuya te gusta, la pasás. Si no, se apaga sola.</p>
       </div>
     </div>
-    <p class="nota" style="margin-top:28px">Escritor: Qwen2.5 0.5B Instruct con Transformers.js. Pintor: Bonsai Image con Diffusers.js. Todo corre en el navegador.</p>
+    <p class="nota" style="margin-top:28px">Escritor: Qwen2.5 Instruct (1,5B en compu, 0,5B en celular) con Transformers.js. Pintorcito: una red de difusión de 1 millón de parámetros entrenada para esta página, con ONNX Runtime. Pintor grande: Bonsai Image con Diffusers.js. Todo corre en el navegador.</p>
   </div>
 </section>
 

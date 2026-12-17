@@ -1,7 +1,7 @@
 """Baja los modelos a la carpeta models/ para usar el monstruito sin internet desde el principio.
 
-Uso:  python bajar_modelos.py            (escritor + pintor, unos 4,5 GB)
-      python bajar_modelos.py escritor   (solo el escritor, unos 1 GB)
+Uso:  python bajar_modelos.py            (escritores + pintor grande, unos 6 GB)
+      python bajar_modelos.py escritor   (solo los escritores, unos 1,7 GB)
 
 No es obligatorio: sin esto, la página baja los modelos la primera vez y los guarda en el navegador.
 """
@@ -12,8 +12,8 @@ import sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 MODELOS = os.path.join(AQUI, "models")
 
-ESCRITOR = ("onnx-community/Qwen2.5-0.5B-Instruct",
-            ["*.json", "onnx/model_q4f16.onnx*", "onnx/model_quantized.onnx*"])
+ESCRITOR_CHICO = ("onnx-community/Qwen2.5-0.5B-Instruct", ["*.json", "onnx/model_quantized.onnx*"])   # celular / sin GPU
+ESCRITOR_GRANDE = ("onnx-community/Qwen2.5-1.5B-Instruct", ["*.json", "onnx/model_q4f16.onnx*"])   # compu con GPU
 PINTOR = ("prism-ml/bonsai-image-ternary-4B-mlx-2bit", None)
 
 try:
@@ -22,7 +22,7 @@ except ImportError:
     subprocess.check_call([sys.executable, "-m", "pip", "install", "--user", "huggingface_hub"])
     from huggingface_hub import snapshot_download
 
-lista = [ESCRITOR] if "escritor" in sys.argv[1:] else [ESCRITOR, PINTOR]
+lista = [ESCRITOR_CHICO, ESCRITOR_GRANDE] + ([] if "escritor" in sys.argv[1:] else [PINTOR])
 for repo, patrones in lista:
     print(f"Bajando {repo} …")
     snapshot_download(repo_id=repo, local_dir=os.path.join(MODELOS, repo), allow_patterns=patrones)

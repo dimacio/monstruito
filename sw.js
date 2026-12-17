@@ -1,10 +1,10 @@
 // Guarda la página y las librerías para que abra sin internet.
 // Los modelos los guarda cada librería por su cuenta (Cache API e IndexedDB).
-const VERSION = 'monstruito-v1';
+const VERSION = 'monstruito-v2';
 const BASICO = [
   './', './index.html', './app.js',
   './lib/transformers.min.js', './lib/diffusers.min.js',
-  './lib/ort/ort-wasm-simd-threaded.asyncify.mjs', './lib/ort/ort-wasm-simd-threaded.asyncify.wasm',
+  './lib/ort/ort-wasm-simd-threaded.asyncify.mjs', './lib/ort/ort.webgpu.min.mjs', './lib/pintorcito.onnx', './lib/ort/ort-wasm-simd-threaded.asyncify.wasm',
   './lib/fuentes/fredoka-latin-500-normal.woff2', './lib/fuentes/fredoka-latin-600-normal.woff2',
   './lib/fuentes/atkinson-hyperlegible-latin-400-normal.woff2', './lib/fuentes/atkinson-hyperlegible-latin-700-normal.woff2',
 ];

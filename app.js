@@ -1,12 +1,16 @@
 // Monstruito local: escritor (Transformers.js) + pintor (Diffusers.js), todo en el navegador.
 const $ = (id) => document.getElementById(id);
 
-const ESCRITOR_ID = new URLSearchParams(location.search).get('escritor') || 'onnx-community/Qwen2.5-0.5B-Instruct';
+const ESCRITOR_FORZADO = new URLSearchParams(location.search).get('escritor');
+const ESCRITOR_CHICO = 'onnx-community/Qwen2.5-0.5B-Instruct';   // celular o sin placa de video: procesador, q8
+const ESCRITOR_GRANDE = 'onnx-community/Qwen2.5-1.5B-Instruct';  // compu con placa de video: WebGPU, q4f16
+const esCelu = navigator.userAgentData?.mobile || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 const PINTOR_ID = 'prism-ml/bonsai-image-ternary-4B-mlx-2bit';
 const MAX_FICHAS = 60;   // palabras (fichas) por respuesta
 const TOP_K = 40;        // cuántas fichas considera
 const LADO = 512;        // tamaño de la pintura
-const PASADAS = 4;
+const PASADAS = 4;        // pintor grande
+const PASADAS_CHICO = 25; // pintorcito
 
 // ── Criaturas: mismo modelo, distinto carácter ──────────────────────────────
 const CRIATURAS = [
@@ -71,7 +75,17 @@ let hayGPU = false;
 async function revisarGPU() {
   try { hayGPU = !!(navigator.gpu && (await navigator.gpu.requestAdapter())); } catch { hayGPU = false; }
   marcar('st-gpu', hayGPU ? 'Placa de video: sí' : 'Placa de video: no (más lento)', hayGPU);
-  if (!hayGPU) $('msg-pin').textContent = 'Este navegador no ofrece WebGPU: el pintor no va a poder despertar. El escritor sí, más lento.';
+  const grande = hayGPU && !esCelu;
+  $('peso-esc').textContent = grande
+    ? 'La primera vez baja unos 1,2 GB. Después queda guardado en el navegador.'
+    : 'La primera vez baja unos 500 MB. Después queda guardado en el navegador.';
+  if (esCelu) $('grande').innerHTML = '<p class="nota">El pintor grande pesa 4 GB y necesita una compu: abrí esta página en Chrome o Edge desde una computadora para probarlo.</p>';
+  else if (!hayGPU) $('msg-pin').textContent = 'Este navegador no ofrece WebGPU: el pintor grande no va a poder despertar.';
+}
+function configEscritor() {
+  if (ESCRITOR_FORZADO) return { id: ESCRITOR_FORZADO, device: 'wasm', dtype: 'q8' };
+  if (hayGPU && !esCelu) return { id: ESCRITOR_GRANDE, device: 'webgpu', dtype: 'q4f16' };
+  return { id: ESCRITOR_CHICO, device: 'wasm', dtype: 'q8' };
 }
 
 // ¿Hay modelos en la carpeta? (versión carpeta, después de correr bajar_modelos.py)
@@ -110,10 +124,9 @@ $('despertar-esc').addEventListener('click', async () => {
     const partes = new Map();
     const cb = (e) => { if (e.status === 'progress') { partes.set(e.file, e); $('msg-esc').textContent = 'Bajando su memoria: ' + progreso('barra-esc', partes); } };
     $('msg-esc').textContent = 'Despertando…';
-    tok = await T.AutoTokenizer.from_pretrained(ESCRITOR_ID, { progress_callback: cb });
-    modelo = await T.AutoModelForCausalLM.from_pretrained(ESCRITOR_ID, {
-      device: hayGPU ? 'webgpu' : 'wasm', dtype: hayGPU ? 'q4f16' : 'q8', progress_callback: cb,
-    });
+    const cfg = configEscritor();
+    tok = await T.AutoTokenizer.from_pretrained(cfg.id, { progress_callback: cb });
+    modelo = await T.AutoModelForCausalLM.from_pretrained(cfg.id, { device: cfg.device, dtype: cfg.dtype, progress_callback: cb });
     for (const t of ['<|im_end|>', '<|endoftext|>']) {
       const ids = tok.encode(t, { add_special_tokens: false });
       if (ids.length === 1) finIds.add(ids[0]);
@@ -252,7 +265,8 @@ $('estilos').addEventListener('click', (ev) => {
   estilo = b.dataset.e;
   for (const x of $('estilos').children) x.setAttribute('aria-pressed', x.dataset.e === estilo);
 });
-$('pasadas').innerHTML = '<i></i>'.repeat(PASADAS);
+const ponerPasadas = (n) => { $('pasadas').innerHTML = '<i></i>'.repeat(n); };
+ponerPasadas(PASADAS_CHICO);
 const marcarPasadas = (k) => [...$('pasadas').children].forEach((i, j) => i.classList.toggle('hecha', j < k));
 
 let D, pipe;
@@ -314,7 +328,7 @@ async function revelar(bitmap) { // recreación lenta del camino ruido → image
 
 $('pintar').addEventListener('click', async () => {
   const pedido = $('pedido').value.trim(); if (!pedido) return;
-  $('pintar').disabled = true; $('guardar').hidden = true; marcarPasadas(0);
+  $('pintar').disabled = true; $('guardar').hidden = true; ponerPasadas(PASADAS); marcarPasadas(0);
   try {
     let prompt = pedido;
     if (modelo) { $('msg-pin').textContent = 'El escritor se lo traduce al pintor…'; prompt = await traducir(pedido); }
@@ -336,6 +350,120 @@ $('pintar').addEventListener('click', async () => {
     $('msg-pin').textContent = 'Se trabó: ' + (e.message || e);
   }
   $('pintar').disabled = false;
+});
+
+// ── Pintorcito: difusión de verdad, chiquita, en el procesador ─────────────
+const CLASES = ['sol', 'luna', 'estrella', 'corazón', 'casa', 'árbol', 'pez', 'flor'];
+const PLURALES = ['soles', 'lunas', 'estrellas', 'corazones', 'casas', 'árboles', 'peces', 'flores'];
+const CLAVES = [
+  ['sol', 'sun', 'soleado', 'amanecer', 'atardecer', 'calor'],
+  ['luna', 'moon', 'noche', 'night', 'lunar'],
+  ['estrella', 'star', 'cielo', 'sky', 'brillo'],
+  ['corazon', 'heart', 'amor', 'love', 'querer', 'cariño'],
+  ['casa', 'house', 'home', 'hogar', 'techo', 'casita'],
+  ['arbol', 'tree', 'bosque', 'forest', 'hoja', 'rama', 'plaza'],
+  ['pez', 'fish', 'pescado', 'mar', 'sea', 'agua', 'oceano', 'rio'],
+  ['flor', 'flower', 'jardin', 'garden', 'rosa', 'primavera', 'petalo'],
+];
+const sinTildes = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function adivinarClase(texto) {
+  const palabras = sinTildes(texto).split(/[^a-zñ]+/).filter(Boolean);
+  let mejor = -1, pos = Infinity;
+  CLAVES.forEach((cl, k) => {
+    palabras.forEach((p, i) => {
+      if (i < pos && cl.some((c) => p === c || p === c + 's' || p === c + 'es' || (c.length > 3 && p.startsWith(c)))) { mejor = k; pos = i; }
+    });
+  });
+  return mejor;
+}
+$('clases').innerHTML = CLASES.map((c, k) => `<button class="chip" data-k="${k}">${c}</button>`).join('');
+
+const T_RUIDO = 1000;
+const abar = (() => { // misma curva de ruido que en el entrenamiento (coseno)
+  const s = 0.008, f = (t) => Math.cos(((t / T_RUIDO + s) / (1 + s)) * Math.PI / 2) ** 2, f0 = f(0);
+  return Array.from({ length: T_RUIDO }, (_, i) => Math.min(1, Math.max(1e-5, f(i + 1) / f0)));
+})();
+let ORT, sesion;
+async function cargarPintorcito() {
+  if (sesion) return sesion;
+  ORT = await import('./lib/ort/ort.webgpu.min.mjs');
+  ORT.env.wasm.wasmPaths = new URL('./lib/ort/', location.href).href;
+  ORT.env.wasm.numThreads = 1;
+  sesion = await ORT.InferenceSession.create('./lib/pintorcito.onnx', { executionProviders: ['wasm'] });
+  return sesion;
+}
+function gauss(n) {
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i += 2) {
+    const u = Math.random() || 1e-9, v = Math.random(), r = Math.sqrt(-2 * Math.log(u));
+    a[i] = r * Math.cos(2 * Math.PI * v); if (i + 1 < n) a[i + 1] = r * Math.sin(2 * Math.PI * v);
+  }
+  return a;
+}
+const chico = document.createElement('canvas'); chico.width = chico.height = 32;
+function dibujarGarabato(x) { // x: 32×32 valores, −1 papel … 1 tinta
+  const c = chico.getContext('2d'), img = c.createImageData(32, 32);
+  const papel = [255, 250, 240], tinta = [29, 26, 47];
+  for (let i = 0; i < 1024; i++) {
+    const t = Math.min(1, Math.max(0, (x[i] + 1) / 2));
+    for (let k = 0; k < 3; k++) img.data[i * 4 + k] = papel[k] + (tinta[k] - papel[k]) * t;
+    img.data[i * 4 + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(chico, 0, 0, LADO, LADO);
+}
+let pintandoChico = false;
+async function pintarChico(clase) {
+  if (pintandoChico) return;
+  pintandoChico = true; $('pintar-chico').disabled = true; $('guardar').hidden = true;
+  try {
+    $('msg-chico').textContent = 'Preparando al pintorcito…';
+    const s = await cargarPintorcito();
+    $('msg-chico').textContent = `Pintando: ${CLASES[clase]}…`;
+    ponerPasadas(PASADAS_CHICO); marcarPasadas(0);
+    const guia = 3;               // cuánto le hace caso a la pista
+    const ts = Array.from({ length: PASADAS_CHICO }, (_, i) => Math.round((T_RUIDO - 1) * (1 - i / PASADAS_CHICO)));
+    let x = gauss(1024);
+    dibujarGarabato(x);
+    await new Promise((r) => setTimeout(r, 400));
+    for (let i = 0; i < ts.length; i++) {
+      const t = ts[i], a = abar[t], aPrev = i + 1 < ts.length ? abar[ts[i + 1]] : 1;
+      const xx = new Float32Array(2048); xx.set(x, 0); xx.set(x, 1024);
+      const out = await s.run({
+        x: new ORT.Tensor('float32', xx, [2, 1, 32, 32]),
+        t: new ORT.Tensor('int64', BigInt64Array.from([BigInt(t), BigInt(t)]), [2]),
+        y: new ORT.Tensor('int64', BigInt64Array.from([BigInt(clase), BigInt(CLASES.length)]), [2]),
+      });
+      const e = out.eps.data, nx = new Float32Array(1024);
+      for (let j = 0; j < 1024; j++) {
+        const eps = e[1024 + j] + guia * (e[j] - e[1024 + j]);
+        const x0 = Math.min(1, Math.max(-1, (x[j] - Math.sqrt(1 - a) * eps) / Math.sqrt(a)));
+        const epsAj = (x[j] - Math.sqrt(a) * x0) / Math.sqrt(1 - a);
+        nx[j] = Math.sqrt(aPrev) * x0 + Math.sqrt(1 - aPrev) * epsAj;
+      }
+      x = nx;
+      dibujarGarabato(x); marcarPasadas(i + 1);
+      await new Promise((r) => setTimeout(r, 90));
+    }
+    lienzo.toBlob((b) => { const g = $('guardar'); g.href = URL.createObjectURL(b); g.hidden = false; });
+    $('msg-chico').textContent = 'Listo. Cada vez sale distinto: la estática de partida es otra.';
+  } catch (err) {
+    console.error(err); $('msg-chico').textContent = 'Se trabó: ' + (err.message || err);
+  }
+  pintandoChico = false; $('pintar-chico').disabled = false;
+}
+$('pintar-chico').addEventListener('click', () => {
+  const k = adivinarClase($('pedido').value);
+  if (k < 0) {
+    $('msg-chico').textContent = `No conozco eso: solo vi ${PLURALES.slice(0, -1).join(', ')} y ${PLURALES.at(-1)}. Elegí uno de los botones.`;
+    return;
+  }
+  pintarChico(k);
+});
+$('clases').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-k]'); if (!b) return;
+  pintarChico(+b.dataset.k);
 });
 
 // ── Ilustración: cuatro pasadas sobre una forma simple ──────────────────────

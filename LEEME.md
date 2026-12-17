@@ -2,8 +2,9 @@
 
 Una criatura que escribe y pinta adentro de tu compu. Te toca una por sorteo; si te gusta, la pasás.
 
-- **Escritor**: Qwen2.5 0.5B Instruct, con Transformers.js (unos 500 MB).
-- **Pintor**: Bonsai Image, con Diffusers.js (unos 4 GB). Necesita Chrome o Edge con WebGPU.
+- **Escritor**: Qwen2.5 Instruct con Transformers.js. En una compu con placa de video usa el de 1,5B (unos 1,2 GB, WebGPU); en celulares o sin placa usa el de 0,5B en el procesador (unos 500 MB).
+- **Pintorcito**: red de difusión de 1,1 millones de parámetros (4,6 MB) entrenada con garabatos sintéticos de 8 cosas (sol, luna, estrella, corazón, casa, árbol, pez, flor). Corre con ONNX Runtime en el procesador, anda en celular, y lo que se ve son sus 25 pasadas reales.
+- **Pintor grande**: Bonsai Image con Diffusers.js (unos 4 GB). Solo en compu, con Chrome o Edge y WebGPU.
 
 ## Como carpeta
 
@@ -27,6 +28,7 @@ Si el navegador se queda sin espacio, puede borrar lo guardado y habría que vol
 
 - `index.html`, `app.js`: la página.
 - `sw.js`: guarda la página y las librerías para abrir sin internet.
-- `lib/`: Transformers.js 4.3.2, Diffusers.js 0.0.1-preview.2, ONNX Runtime (wasm) y las fuentes. Todo local, nada de CDN.
+- `lib/`: Transformers.js 4.3.2, Diffusers.js 0.0.1-preview.2, ONNX Runtime (wasm), el pintorcito (`pintorcito.onnx`) y las fuentes. Todo local, nada de CDN.
+- `pintorcito/`: cómo se hizo el pintorcito (`datos.py` dibuja los garabatos, `entrenar.py` entrena, `exportar.py` lo pasa a ONNX).
 - `servidor.py`: servidor local con soporte para archivos grandes.
 - `bajar_modelos.py`: baja los modelos a `models/`.
