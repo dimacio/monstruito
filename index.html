@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monstruito local</title>
+<meta name="description" content="Una criatura que escribe y pinta adentro de tu compu. Te toca una por sorteo; si te gusta, la pasás.">
+<style>
+@font-face{font-family:Fredoka;font-weight:500;src:url(lib/fuentes/fredoka-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Fredoka;font-weight:600;src:url(lib/fuentes/fredoka-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Atkinson;font-weight:400;src:url(lib/fuentes/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Atkinson;font-weight:700;src:url(lib/fuentes/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fffdf7,#16142a);--ink:light-dark(#1d1a2f,#f3f0ff);--sol:#ffd23f;--mag:#e83f6f;--azul:#2747d6;--suave:light-dark(#f3eee2,#232041);--linea:light-dark(#1d1a2f,#f3f0ff);--cri:#f4a300}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Atkinson,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0 0 .4em}
+h2{font-size:clamp(30px,5vw,44px)}h3{font-size:24px}
+.ancho{max-width:1180px;margin:0 auto;padding:0 18px}
+button{font:600 17px Fredoka,system-ui,sans-serif;min-height:46px;padding:0 20px;border:3px solid var(--linea);border-radius:999px;background:var(--sol);color:#1d1a2f;cursor:pointer;box-shadow:3px 3px 0 var(--linea)}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--linea)}
+button:disabled{opacity:.45;cursor:default}
+button.sec{background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid var(--mag);outline-offset:3px}
+textarea,input{font:17px Atkinson,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:3px solid var(--linea);border-radius:14px;padding:10px 12px;width:100%}
+.barra{height:14px;border:3px solid var(--linea);border-radius:999px;overflow:hidden;background:var(--bg)}
+.barra i{display:block;height:100%;width:0;background:var(--mag);transition:width .3s}
+.nota{font-size:14px;opacity:.8}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#cabeza{background:var(--cri);color:#1d1a2f;border-bottom:4px solid var(--linea);transition:background .4s}
+#cabeza .ancho{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;padding-block:28px}
+#cabeza h1{font-size:clamp(38px,7vw,64px)}
+#cabeza p{font-size:19px;max-width:34em;margin:.2em 0 1em}
+#bicho{width:100%;max-width:380px;aspect-ratio:1;justify-self:center}
+#bicho svg{width:100%;height:100%;animation:flota 4s ease-in-out infinite}
+@keyframes flota{50%{transform:translateY(-10px) rotate(-2deg)}}
+#nombre{font:600 clamp(28px,4vw,40px) Fredoka,sans-serif}
+#estado{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#estado span{font-size:14px;font-weight:700;padding:5px 12px;border:2px solid #1d1a2f;border-radius:999px;background:#fffdf7}
+#estado span.on{background:#1d1a2f;color:#fffdf7}
+@media(max-width:720px){#cabeza .ancho{grid-template-columns:1fr}#bicho{max-width:260px;order:-1}}
+</style>
+<header id="cabeza">
+  <div class="ancho">
+    <div>
+      <h1>Te tocó una criatura</h1>
+      <div id="nombre">…</div>
+      <p id="caracter">Vive adentro de tu compu. Escribe palabra por palabra y pinta a partir del ruido. Si apagás internet, sigue acá.</p>
+      <div id="estado">
+        <span id="st-red">Internet: …</span>
+        <span id="st-gpu">Placa de video: …</span>
+        <span id="st-esc">Escritor: dormido</span>
+        <span id="st-pin">Pintor: dormido</span>
+      </div>
+      <button id="pasar" class="sec">Pasala</button>
+      <span id="pasado" class="nota" role="status"></span>
+    </div>
+    <div id="bicho" aria-label="Dibujo de tu criatura"></div>
+  </div>
+</header>
+
+<style>
+#escritor{padding:44px 0;border-bottom:4px solid var(--linea)}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px}
+@media(max-width:820px){.dos{grid-template-columns:1fr}}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+#hoja{min-height:180px;padding:18px;border:3px solid var(--linea);border-radius:18px;background:var(--suave);font-size:20px;line-height:1.6;white-space:pre-wrap}
+#hoja b{background:var(--sol);color:#1d1a2f;border-radius:6px;padding:0 3px;font-weight:400}
+#fichas{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;min-height:120px;margin-top:16px}
+.ficha{font-family:Fredoka,sans-serif;font-weight:500;border:3px solid var(--linea);border-radius:12px;background:var(--bg);color:var(--ink);padding:6px 12px;box-shadow:3px 3px 0 var(--linea);min-height:0;transition:transform .2s,background .2s;white-space:pre}
+.ficha.elegida{background:var(--sol);color:#1d1a2f;transform:translateY(-8px) rotate(-3deg)}
+#fichas-tit{font-weight:700;margin-top:18px}
+</style>
+<section id="escritor">
+  <div class="ancho dos">
+    <div>
+      <h2>Escribir juntos</h2>
+      <p>La criatura no planea la frase. Mira todo lo escrito, propone fichas para la próxima palabra y pega una. Después vuelve a mirar todo y propone otra vez. Como el cadáver exquisito, pero viendo la hoja entera.</p>
+      <p>Las fichas grandes son las que más le "suenan". Si marcás <b>Yo elijo</b>, la ficha la pegás vos.</p>
+      <button id="despertar-esc">Despertar al escritor</button>
+      <p class="nota">La primera vez baja unos 500 MB. Después queda guardado en el navegador.</p>
+      <div class="barra" id="barra-esc" hidden><i></i></div>
+      <p class="nota" id="msg-esc" role="status"></p>
+    </div>
+    <div>
+      <label for="pregunta"><b>Decile algo</b></label>
+      <textarea id="pregunta" rows="2">Contame qué ves cuando cerrás los ojos.</textarea>
+      <div class="fila">
+        <button id="escribir" disabled>Escribir</button>
+        <button id="parar" class="sec" disabled>Parar</button>
+        <label><input type="checkbox" id="yo-elijo" style="width:auto"> Yo elijo cada ficha</label>
+      </div>
+      <div id="hoja" aria-live="polite"></div>
+      <div id="fichas-tit">Fichas que propone para la próxima palabra</div>
+      <div id="fichas"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#pintor{padding:44px 0;background:var(--suave);border-bottom:4px solid var(--linea)}
+#lienzo-caja{position:relative;width:100%;max-width:512px;aspect-ratio:1;border:4px solid var(--linea);border-radius:18px;overflow:hidden;background:#888}
+#lienzo{width:100%;height:100%;display:block}
+#pasadas{display:flex;gap:8px;margin-top:10px}
+#pasadas i{width:28px;height:28px;border-radius:50%;border:3px solid var(--linea);background:var(--bg)}
+#pasadas i.hecha{background:var(--mag)}
+.chip{min-height:40px;padding:0 14px;font-size:15px;background:var(--bg);color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--sol);color:#1d1a2f}
+</style>
+<section id="pintor">
+  <div class="ancho dos">
+    <div>
+      <h2>Pintar desde el ruido</h2>
+      <p>El pintor arranca con una hoja de pura estática, como una tele sin señal. En cada pasada mira la mancha y saca lo que no se parece a lo pedido, como quien ve formas en las nubes y las repasa con lápiz. Cuatro pasadas y aparece la imagen.</p>
+      <button id="despertar-pin">Despertar al pintor</button>
+      <p class="nota">Es mucho más grande: unos 4 GB la primera vez. Necesita Chrome o Edge y una placa de video que soporte WebGPU.</p>
+      <div class="barra" id="barra-pin" hidden><i></i></div>
+      <p class="nota" id="msg-pin" role="status"></p>
+      <label for="pedido"><b>Qué pintar</b> <span class="nota">(el escritor lo traduce al idioma del pintor)</span></label>
+      <textarea id="pedido" rows="3">un faro en un acantilado al atardecer</textarea>
+      <div class="fila" id="estilos"></div>
+      <div class="fila">
+        <button id="desde-texto" class="sec" disabled>Usar lo que escribió</button>
+        <button id="pintar" disabled>Pintar</button>
+        <a id="guardar" hidden download="monstruito.png">Guardar imagen</a>
+      </div>
+    </div>
+    <div>
+      <div id="lienzo-caja"><canvas id="lienzo" width="512" height="512"></canvas></div>
+      <div id="pasadas" aria-label="Pasadas del pintor"></div>
+      <p class="nota" id="nota-lienzo">Cuando termina, la página repite el revelado en cámara lenta para que se vea el camino del ruido a la imagen.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+#como{padding:48px 0}
+#como .rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px}
+.tarjeta{border:3px solid var(--linea);border-radius:20px;padding:20px;background:var(--bg);box-shadow:5px 5px 0 var(--linea)}
+.tarjeta svg,.tarjeta .tira{width:100%;height:auto;display:block;margin-bottom:12px}
+.tira{display:grid!important;grid-template-columns:repeat(4,1fr);gap:6px}
+.tira canvas{width:100%;aspect-ratio:1;border:2px solid var(--linea);border-radius:8px}
+</style>
+<section id="como">
+  <div class="ancho">
+    <h2>Cómo funciona, sin una sola cuenta</h2>
+    <div class="rejilla">
+      <div class="tarjeta">
+        <svg viewBox="0 0 260 110" aria-hidden="true"><g font-family="Fredoka,sans-serif" font-size="17" fill="currentColor">
+          <rect x="4" y="30" width="70" height="40" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="16" y="56">había</text>
+          <rect x="82" y="30" width="56" height="40" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><text x="94" y="56">una</text>
+          <rect x="146" y="22" width="92" height="56" rx="8" fill="#ffd23f" stroke="currentColor" stroke-width="3"/><text x="160" y="57" fill="#1d1a2f" font-size="22">vez</text>
+          <path d="M150 96 q40 14 80 0" stroke="#e83f6f" stroke-width="3" fill="none"/></g></svg>
+        <h3>El escritor</h3>
+        <p>Leyó muchísimos textos y se quedó con el olfato de qué palabra suele venir después de qué. No guarda los libros: guarda la costumbre. Por eso escribe ficha a ficha, sin saber cómo termina la frase.</p>
+      </div>
+      <div class="tarjeta">
+        <div class="tira" id="tira"></div>
+        <h3>El pintor</h3>
+        <p>Vio millones de imágenes con su descripción y aprendió a hacer una sola cosa: mirar una mancha y decir qué parte sobra. Si se lo repite varias veces sobre la estática, aparece una imagen nueva, que no estaba guardada en ningún lado.</p>
+      </div>
+      <div class="tarjeta">
+        <svg viewBox="0 0 260 110" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3">
+          <rect x="40" y="14" width="180" height="70" rx="10"/><path d="M20 96h220"/><circle cx="130" cy="49" r="18" fill="#2747d6"/>
+          <path d="M70 30l-30-24M190 30l30-24" stroke="#e83f6f" stroke-dasharray="6 6"/><path d="M30 8l20 20M50 8l-20 20" stroke="#e83f6f"/></g></svg>
+        <h3>Dónde vive</h3>
+        <p>Todo lo que sabe está en archivos que bajaste una vez. Corre con la placa de video de tu compu. Apagá el wifi: sigue escribiendo y pintando. Lo que le decís no sale de tu máquina.</p>
+      </div>
+      <div class="tarjeta">
+        <svg viewBox="0 0 260 110" aria-hidden="true"><g stroke="currentColor" stroke-width="3">
+          <circle cx="40" cy="55" r="18" fill="#f4a300"/><circle cx="130" cy="30" r="14" fill="#7b5cd6"/><circle cx="130" cy="84" r="14" fill="#2a9d8f"/><circle cx="220" cy="55" r="10" fill="#e83f6f"/>
+          <path d="M58 50l56-16M58 60l56 18M144 32l64 18" fill="none"/></g></svg>
+        <h3>Cómo se propaga</h3>
+        <p>Cada persona recibe una criatura distinta, con su carácter. Brote casi siempre pega la ficha más grande; Niebla se anima a las chiquitas y por eso dice cosas raras. Si la tuya te gusta, la pasás. Si no, se apaga sola.</p>
+      </div>
+    </div>
+    <p class="nota" style="margin-top:28px">Escritor: Qwen2.5 0.5B Instruct con Transformers.js. Pintor: Bonsai Image con Diffusers.js. Todo corre en el navegador.</p>
+  </div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
